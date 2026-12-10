@@ -694,13 +694,13 @@ namespace Proc {
 		{ STATE_RWLOCK_WRITE,	']' },  // sounds like block, so square braces
 		{ STATE_BARRIER,		'B' },  
 		{ STATE_PIPE,			'|' },  // pipe symbol
-		{ STATE_TIMEOUT_MAX,	'T' },  
 		{ STATE_CREATE,			'c' },  
 		{ STATE_DESTROY,		'X' },  // Cross it out to destroy
 		{ STATE_MUON_MUTEX,		'u' },  
 		{ STATE_TRACEBUFFER,	'-' },  // trace, like a line
 		{ STATE_INTR_ATTACH_EV,	'I' },  
 		{ STATE_TIMER_DELEGATE,	'd' },  // d for delegate
+		{ STATE_SEND_NOTIFY,	'N' },  // N for notify
 		// State Unknown is not here, but it is represented with U
 	};
 
@@ -735,6 +735,7 @@ namespace Proc {
 		{ '-', "Tracebuffer" },
 		{ 'I', "IntrAttachEv" },
 		{ 'd', "TimerDelegate" },
+		{ 'N', "SendNotify" },
 		{ 'U', "Unknown"},
 	};
 
@@ -770,7 +771,8 @@ namespace Proc {
 		}
 
 		//? Expand process status from single char to explanative string
-		detailed.status = qnx_detailed_proc_states.at(detailed.entry.state);
+		const auto status_it = qnx_detailed_proc_states.find(detailed.entry.state);
+		detailed.status = (status_it != qnx_detailed_proc_states.end()) ? status_it->second : "Unknown";
 
 		detailed.mem_bytes.push_back(detailed.entry.mem);
 		detailed.memory = floating_humanizer(detailed.entry.mem);
@@ -864,6 +866,7 @@ namespace Proc {
 
 				fs::path ctl_path = dir_entry / "ctl";
                 int ctl_fd = open(ctl_path.c_str(), O_RDONLY);
+				if (ctl_fd == -1) continue;  // process exited meanwhile or no permission
 
                 procfs_info info{};
                 if (devctl(ctl_fd, DCMD_PROC_INFO, &info, sizeof(info), nullptr) != EOK) {
@@ -907,7 +910,8 @@ namespace Proc {
 				procfs_status procstatus{};
 				procstatus.tid = 1;
 				if (devctl(ctl_fd, DCMD_PROC_TIDSTATUS, &procstatus, sizeof(procstatus), nullptr) == EOK) {
-					new_proc.state = qnx_proc_states.at(procstatus.state);
+					const auto state_it = qnx_proc_states.find(procstatus.state);
+					new_proc.state = (state_it != qnx_proc_states.end()) ? state_it->second : 'U';
 				} else new_proc.state = 'U'; // If we can't get TIDSTATUS just set it to unkown
 
 				new_proc.mem = 0;
@@ -928,9 +932,9 @@ namespace Proc {
 					collect_interval = time_now_ns - last_collect_time_ns;
 				}
 
-				new_proc.cpu_s = info.start_time;
+				new_proc.cpu_s = info.start_time / 1'000'000'000ull;  // seconds, as used for Elapsed
 				new_proc.cpu_p = clamp(((100.0 * new_proc_time_ns) / collect_interval) * cmult, 0.0, 100.0 * Shared::coreCount);
-				new_proc.cpu_c = (double)(cpu_t * Shared::clkTck / 1e6) / max(1.0, (double)time_now_ns - new_proc.cpu_s);
+				new_proc.cpu_c = (double)(cpu_t * Shared::clkTck / 1e6) / max(1.0, (double)time_now_ns - (double)info.start_time);
 				new_proc.cpu_t = cpu_t;
 
                 new_proc.p_nice = info.priority;
