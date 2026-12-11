@@ -797,7 +797,14 @@ namespace Config {
 		}
 	}
 
+#if defined(__QNX__)
+	// QNX SDP 8.0 ships GCC 12, which rejects calls to non-constexpr getenv() inside a
+	// constexpr function (relaxed only in GCC 13 via P2448). The function is never
+	// evaluated at compile time, so dropping constexpr here is behaviour-neutral.
+	static auto get_xdg_state_dir() -> std::optional<fs::path> {
+#else
 	static constexpr auto get_xdg_state_dir() -> std::optional<fs::path> {
+#endif
 		std::optional<fs::path> xdg_state_home;
 
 		{

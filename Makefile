@@ -133,6 +133,7 @@ else ifeq ($(PLATFORM_LC),qnx)
 	PLATFORM_DIR := qnx
 	THREADS	:= $(shell nproc || echo 1)
 	override ADDFLAGS += -lsocket
+	override ADDFLAGS += -D_QNX_SOURCE
 	SU_GROUP := wheel
 else
 $(error $(shell printf "\033[1;91mERROR: \033[97mUnsupported platform ($(PLATFORM))\033[0m"))
