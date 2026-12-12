@@ -910,11 +910,10 @@ namespace Proc {
 					new_proc.state = qnx_proc_states.at(procstatus.state);
 				} else new_proc.state = 'U'; // If we can't get TIDSTATUS just set it to unkown
 
-				new_proc.mem = 0;
-				procfs_asinfo asinfo{};
-				if (devctl(ctl_fd, DCMD_PROC_ASINFO, &asinfo, sizeof(asinfo), nullptr) == EOK) {
-					new_proc.mem = asinfo.rss;
-				}
+				//? Do not use DCMD_PROC_ASINFO here: on QNX 8.0, polling it on every process while processes
+				//? exit can fault procnto and stop the whole system. private_mem comes from the DCMD_PROC_INFO
+				//? call above (private memory, without shared libraries).
+				new_proc.mem = info.private_mem;
 
 				uint64_t cpu_t = info.utime + info.stime;
 				uint64_t new_proc_time_ns;
